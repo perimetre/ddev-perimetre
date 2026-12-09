@@ -2,15 +2,20 @@
 name: perimetre
 
 # Files the add-on owns. Each carries #ddev-generated, so `ddev add-on update` replaces it.
-# The site's own files are never listed here: .ddev/perimetre.yaml (settings) and
-# .ddev/perimetre-post-pull.sh (optional hook) belong to the site.
+# Never listed here: the site's own files (.ddev/perimetre.yaml, .ddev/perimetre-post-pull.sh) and each
+# developer's (.ddev/perimetre/local.yaml, .ddev/perimetre/state/, both ignored by git).
 project_files:
   - perimetre/pull.sh
   - perimetre/import.sh
+  - perimetre/media.sh
   - perimetre/guard.php
+  - perimetre/.gitignore
   - providers/prod.yaml
   - providers/staging.yaml
+  - commands/host/pull-uploads
+  - nginx/perimetre-media.conf
   - php/perimetre.ini
+  - config.perimetre.yaml
 
 ddev_version_constraint: '>= v1.24.10'
 
@@ -20,5 +25,5 @@ post_install_actions:
     if [ ! -f "${DDEV_APPROOT}/.ddev/perimetre.yaml" ]; then
       echo "Next: add .ddev/perimetre.yaml (see the README), then 'ddev restart'."
     else
-      echo "Run 'ddev restart' to load the local guard."
+      echo "Run 'ddev restart' to load the local guard and the media proxy."
     fi

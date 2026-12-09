@@ -1,18 +1,27 @@
 #!/usr/bin/env bash
 #ddev-generated
 # Perimetre pull, web container side. Called by .ddev/providers/<env>.yaml after the download.
-# Imports the database, points it at the local site, scrubs it, then runs the site's own hook.
-# The scrub always runs with the import: a pulled database is never left unscrubbed.
+# Imports the database, scrubs it, points it at the local site, then runs the site's own hook.
+# If anything fails after the import, the imported tables are dropped: a pulled database is never
+# left unscrubbed.
 
 set -eu -o pipefail
 
 root=/var/www/html
+wp_root="${root}/${DDEV_DOCROOT:-}"
 downloads="${root}/.ddev/.downloads"
 config="${root}/.ddev/perimetre.yaml"
 hook="${root}/.ddev/perimetre-post-pull.sh"
-wp() { command wp --path="${root}/${DDEV_DOCROOT:-}" --skip-plugins --skip-themes "$@"; }
+wp() { command wp --path="${wp_root}" --skip-plugins --skip-themes "$@"; }
 cfg_list() { yq -r "($1 // [])[]" "${config}"; }
 die() { printf 'perimetre: %s\n' "$*" >&2; exit 1; }
+drop_all_tables() {
+  local tables
+  tables="$(mysql -N -e 'SHOW TABLES')"
+  [ -z "${tables}" ] && return 0
+  # shellcheck disable=SC2016,SC2086 # backticks are SQL; table names are split on purpose
+  { echo 'SET FOREIGN_KEY_CHECKS=0;'; printf 'DROP TABLE IF EXISTS `%s`;\n' ${tables}; } | mysql
+}
 
 [ -f "${downloads}/db.sql.gz" ] || die "no downloaded database to import."
 [ -f "${downloads}/source.env" ] || die "${downloads}/source.env is missing; pull the database again."
@@ -20,20 +29,26 @@ die() { printf 'perimetre: %s\n' "$*" >&2; exit 1; }
 . "${downloads}/source.env"
 
 echo "Importing the ${SOURCE_ENV} database..."
-tables="$(mysql -N -e 'SHOW TABLES')"
-if [ -n "${tables}" ]; then
-  # shellcheck disable=SC2016,SC2086 # backticks are SQL; table names are split on purpose
-  { echo 'SET FOREIGN_KEY_CHECKS=0;'; printf 'DROP TABLE IF EXISTS `%s`;\n' ${tables}; } | mysql
-fi
+drop_all_tables
+completed=""
+on_exit() {
+  if [ -z "${completed}" ]; then
+    drop_all_tables || true
+    echo "perimetre: the pull failed after the import, so the imported tables were dropped (none of it is left unscrubbed)." >&2
+  fi
+  rm -f "${downloads}/db.sql.gz"
+}
+trap on_exit EXIT
 gzip -dc "${downloads}/db.sql.gz" | mysql
 
-# Point the site at DDEV. Only the host WordPress runs on is replaced: on a headless site the
-# home URL is the frontend's and stays as it is.
-src_host="$(printf '%s' "${SOURCE_SITEURL}" | sed -E 's#^[a-z]+://##; s#/.*$##')"
-local_host="$(printf '%s' "${DDEV_PRIMARY_URL}" | sed -E 's#^[a-z]+://##; s#/.*$##')"
-echo "Replacing //${src_host} with //${local_host}..."
-wp search-replace "//${src_host}" "//${local_host}" --all-tables --skip-columns=guid --report-changed-only
-wp search-replace "http://${local_host}" "https://${local_host}" --all-tables --skip-columns=guid --report-changed-only
+# WordPress core isn't in our repos. Match the server's version: download it if it's missing here,
+# replace it if it differs. wp-content is never touched.
+local_wp_version="$(wp core version 2>/dev/null || true)"
+if [ "${local_wp_version}" != "${SOURCE_WP_VERSION}" ]; then
+  echo "WordPress core: ${local_wp_version:-missing} locally, ${SOURCE_WP_VERSION} on ${SOURCE_ENV}. Downloading ${SOURCE_WP_VERSION}..."
+  wp core download --version="${SOURCE_WP_VERSION}" --skip-content --force --quiet
+fi
+[ -f "${wp_root}/wp-config.php" ] || die "no wp-config.php in ${wp_root}."
 
 echo "Scrubbing personal data and secrets..."
 p="$(wp db prefix)"
@@ -67,16 +82,24 @@ done < <(cfg_list '.scrub.delete_options')
 
 # Revalidation webhooks off (Perimetre Core), on top of the outgoing HTTP block.
 if wp option get options_perimetre_webhook_enabled >/dev/null 2>&1; then
-  wp option update options_perimetre_webhook_enabled 0
+  wp option update options_perimetre_webhook_enabled 0 --quiet
 fi
+
+# Point the site at DDEV. Only the host WordPress runs on is replaced: on a headless site the
+# home URL is the frontend's and stays as it is.
+src_host="$(printf '%s' "${SOURCE_SITEURL}" | sed -E 's#^[a-z]+://##; s#/.*$##')"
+local_host="$(printf '%s' "${DDEV_PRIMARY_URL}" | sed -E 's#^[a-z]+://##; s#/.*$##')"
+echo "Replacing //${src_host} with //${local_host}..."
+wp search-replace "//${src_host}" "//${local_host}" --all-tables --skip-columns=guid --report-changed-only
+wp search-replace "http://${local_host}" "https://${local_host}" --all-tables --skip-columns=guid --report-changed-only
 
 if [ -f "${hook}" ]; then
   echo "Running .ddev/perimetre-post-pull.sh..."
   SOURCE_ENV="${SOURCE_ENV}" bash "${hook}"
 fi
 
-wp cache flush >/dev/null 2>&1 || true
-rm -f "${downloads}/db.sql.gz"
+wp cache flush --quiet >/dev/null 2>&1 || true
+completed=1
 
 echo
 echo "Done: ${SOURCE_ENV} database imported and scrubbed. Every user's password is 'password'."

@@ -1,7 +1,7 @@
 <?php
 #ddev-generated
 // Perimetre local guard. Loaded before every PHP request in DDEV by .ddev/php/perimetre.ini,
-// so a pulled copy of a site can't act on the outside world.
+// so a pulled copy of a site can't act on the outside world. (Missing uploads: see media.sh.)
 
 (function () {
 	$config = [];
@@ -10,18 +10,6 @@
 		$parsed = @yaml_parse_file( $file );
 		if ( is_array( $parsed ) ) {
 			$config = $parsed;
-		}
-	}
-
-	// Media isn't copied locally: a missing upload is redirected to the site that has it.
-	$media = rtrim( (string) ( $config['media_url'] ?? '' ), '/' );
-	if ( '' !== $media && PHP_SAPI !== 'cli' && isset( $_SERVER['REQUEST_URI'], $_SERVER['DOCUMENT_ROOT'] ) ) {
-		$path = parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH );
-		if ( is_string( $path ) && false !== strpos( $path, '/wp-content/uploads/' ) && false === strpos( $path, '..' ) ) {
-			if ( ! file_exists( rtrim( $_SERVER['DOCUMENT_ROOT'], '/' ) . rawurldecode( $path ) ) ) {
-				header( 'Location: ' . $media . $path, true, 302 );
-				exit;
-			}
 		}
 	}
 

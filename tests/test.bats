@@ -44,6 +44,13 @@ health_checks() {
   assert_file_exist .ddev/providers/prod.yaml
   assert_file_exist .ddev/providers/staging.yaml
   assert_file_exist .ddev/perimetre/pull.sh
+  assert_file_exist .ddev/commands/host/pull-uploads
+  assert_file_exist .ddev/nginx/perimetre-media.conf
+
+  # The media rules were generated at start (proxy off until a first pull)
+  run ddev exec cat /tmp/perimetre/nginx-media.conf
+  assert_success
+  assert_output --partial "Perimetre media proxy: off"
 
   # The local guard is loaded for PHP, and blocks outgoing HTTP
   # (php -r skips auto_prepend_file, so run a file)

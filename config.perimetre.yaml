@@ -1,0 +1,5 @@
+#ddev-generated
+# Perimetre add-on: regenerate the media proxy rules after every start (files are synced by then).
+hooks:
+  post-start:
+    - exec: bash /var/www/html/.ddev/perimetre/media.sh --reload
