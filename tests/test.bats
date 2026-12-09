@@ -40,17 +40,21 @@ setup() {
 }
 
 health_checks() {
-  # Do something useful here that verifies the add-on
+  # The add-on's files are in place
+  assert_file_exist .ddev/providers/prod.yaml
+  assert_file_exist .ddev/providers/staging.yaml
+  assert_file_exist .ddev/perimetre/pull.sh
 
-  # You can check for specific information in headers:
-  # run curl -sfI https://${PROJNAME}.ddev.site
-  # assert_output --partial "HTTP/2 200"
-  # assert_output --partial "test_header"
-
-  # Or check if some command gives expected output:
-  DDEV_DEBUG=true run ddev launch
+  # The local guard is loaded for PHP, and blocks outgoing HTTP
+  # (php -r skips auto_prepend_file, so run a file)
+  run ddev exec 'printf "%s" "<?php echo ini_get(\"auto_prepend_file\"), \" \", var_export(defined(\"WP_HTTP_BLOCK_EXTERNAL\"), true);" > /tmp/probe.php && php /tmp/probe.php'
   assert_success
-  assert_output --partial "FULLURL https://${PROJNAME}.ddev.site"
+  assert_output "/var/www/html/.ddev/perimetre/guard.php true"
+
+  # Without the site's settings, a pull stops with a clear message
+  run ddev pull prod -y
+  assert_failure
+  assert_output --partial ".ddev/perimetre.yaml is missing"
 }
 
 teardown() {
