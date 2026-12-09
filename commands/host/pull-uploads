@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#ddev-generated
+## Description: Copy a site's uploads (media) from prod or staging into wp-content/uploads (Perimetre)
+## Usage: pull-uploads [prod|staging]
+## Example: ddev pull-uploads\nddev pull-uploads staging
+
+set -eu -o pipefail
+cd "${DDEV_APPROOT}"
+env="${1:-prod}"
+bash .ddev/perimetre/pull.sh uploads "${env}"

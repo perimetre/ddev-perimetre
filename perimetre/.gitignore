@@ -1,0 +1,4 @@
+#ddev-generated
+# This machine only: the last pulled source and the developer's own settings.
+state/
+local.yaml
