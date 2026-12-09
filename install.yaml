@@ -1,6 +1,24 @@
+# Perimetre DDEV add-on. Details on this file: https://docs.ddev.com/en/stable/users/extend/creating-add-ons/
 name: perimetre
 
+# Files the add-on owns. Each carries #ddev-generated, so `ddev add-on update` replaces it.
+# The site's own files are never listed here: .ddev/perimetre.yaml (settings) and
+# .ddev/perimetre-post-pull.sh (optional hook) belong to the site.
 project_files:
-  - docker-compose.perimetre.yaml
+  - perimetre/pull.sh
+  - perimetre/import.sh
+  - perimetre/guard.php
+  - providers/prod.yaml
+  - providers/staging.yaml
+  - php/perimetre.ini
 
 ddev_version_constraint: '>= v1.24.10'
+
+post_install_actions:
+  - |
+    #ddev-description:Check for the site's settings file
+    if [ ! -f "${DDEV_APPROOT}/.ddev/perimetre.yaml" ]; then
+      echo "Next: add .ddev/perimetre.yaml (see the README), then 'ddev restart'."
+    else
+      echo "Run 'ddev restart' to load the local guard."
+    fi
