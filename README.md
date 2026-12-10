@@ -65,7 +65,7 @@ What a pull does:
 1. Exports the database over SSH and imports it locally.
 2. Makes local WordPress core match the server's version: downloads it if it's missing, replaces it if it differs (`wp-content` is never touched).
 3. Scrubs it, every time:
-   - users anonymized (`user<ID>`, `user<ID>@example.test`), every password set to `password`, sessions and application passwords removed
+   - users anonymized and named after their role and ID (`editor10`, `editor10@example.test`); the lowest-ID administrator becomes **`admin`** (created if the site has none). Every password is `password`; sessions and application passwords are removed
    - comment authors anonymized, admin email replaced
    - Gravity Forms entries emptied
    - the site's `scrub` settings applied

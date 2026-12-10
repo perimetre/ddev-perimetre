@@ -53,12 +53,22 @@ fi
 echo "Scrubbing personal data and secrets..."
 p="$(wp db prefix)"
 mysql <<SQL
+-- Users are renamed after their role and ID (editor10, author14; "user" when they have none), and
+-- the lowest-ID administrator becomes "admin", so it's clear who to log in as.
+UPDATE \`${p}users\` u
+  LEFT JOIN \`${p}usermeta\` m ON m.user_id = u.ID AND m.meta_key = '${p}capabilities'
+SET u.user_login = CONCAT(IFNULL(NULLIF(
+      LOWER(IF(m.meta_value LIKE '%"%', SUBSTRING_INDEX(SUBSTRING_INDEX(m.meta_value, '"', 2), '"', -1), '')),
+    ''), 'user'), u.ID);
+UPDATE \`${p}users\` u
+  JOIN (SELECT MIN(user_id) AS id FROM \`${p}usermeta\`
+        WHERE meta_key = '${p}capabilities' AND meta_value LIKE '%"administrator"%') a ON u.ID = a.id
+SET u.user_login = 'admin';
 UPDATE \`${p}users\` SET
-  user_login = CONCAT('user', ID), user_nicename = CONCAT('user', ID),
-  user_email = CONCAT('user', ID, '@example.test'), display_name = CONCAT('User ', ID),
+  user_nicename = user_login, user_email = CONCAT(user_login, '@example.test'), display_name = user_login,
   user_url = '', user_activation_key = '', user_pass = MD5('password');
 UPDATE \`${p}usermeta\` SET meta_value = '' WHERE meta_key IN ('first_name', 'last_name', 'description');
-UPDATE \`${p}usermeta\` SET meta_value = CONCAT('user', user_id) WHERE meta_key = 'nickname';
+UPDATE \`${p}usermeta\` m JOIN \`${p}users\` u ON u.ID = m.user_id SET m.meta_value = u.user_login WHERE m.meta_key = 'nickname';
 DELETE FROM \`${p}usermeta\` WHERE meta_key IN ('session_tokens', '_application_passwords');
 UPDATE \`${p}comments\` SET
   comment_author = CONCAT('Commenter ', comment_ID),
@@ -66,6 +76,11 @@ UPDATE \`${p}comments\` SET
   comment_author_url = '', comment_author_IP = '127.0.0.1', comment_agent = '';
 UPDATE \`${p}options\` SET option_value = 'admin@example.test' WHERE option_name IN ('admin_email', 'new_admin_email');
 SQL
+
+# A site with no administrator still gets an "admin" to log in with.
+if ! wp user get admin --field=ID >/dev/null 2>&1; then
+  wp user create admin admin@example.test --role=administrator --user_pass=password --quiet
+fi
 
 # Form entries hold what visitors typed. Gravity Forms is in our standard stack, so it's emptied by default.
 for t in gf_entry gf_entry_meta gf_entry_notes gf_draft_submissions gf_form_view; do
@@ -102,5 +117,5 @@ wp cache flush --quiet >/dev/null 2>&1 || true
 completed=1
 
 echo
-echo "Done: ${SOURCE_ENV} database imported and scrubbed. Every user's password is 'password'."
-echo "Administrators: $(wp user list --role=administrator --field=user_login | paste -sd ' ' -)"
+echo "Done: ${SOURCE_ENV} database imported and scrubbed."
+echo "Log in as 'admin' with 'password'. Other users are named after their role and ID (editor10), same password."
