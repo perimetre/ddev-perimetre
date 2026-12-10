@@ -12,6 +12,7 @@ project_files:
   - perimetre/update.sh
   - perimetre/import.sh
   - perimetre/media.sh
+  - perimetre/providers.sh
   - perimetre/guard.php
   - perimetre/.gitignore
   - providers/prod.yaml

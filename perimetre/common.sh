@@ -24,10 +24,10 @@ cfg() {
 }
 
 project="$(cfg '.project')"
-host="$(cfg ".environments.${env}.host")"
-path="$(cfg ".environments.${env}.path")"
-media_url="$(cfg ".environments.${env}.media_url")"
-env_user="$(cfg ".environments.${env}.user")"
+host="$(cfg ".environments.\"${env}\".host")"
+path="$(cfg ".environments.\"${env}\".path")"
+media_url="$(cfg ".environments.\"${env}\".media_url")"
+env_user="$(cfg ".environments.\"${env}\".user")"
 docroot="$(ddev exec --raw -- yq -r '.docroot // ""' /var/www/html/.ddev/config.yaml 2>/dev/null)"
 wp_content="${docroot:+${docroot}/}wp-content"
 

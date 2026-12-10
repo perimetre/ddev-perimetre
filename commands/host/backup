@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #ddev-generated
 ## Description: Download a server's database and plugins (and uploads, when asked) into .ddev/perimetre/backups, without changing anything local (Perimetre)
-## Usage: backup prod|staging|dev [db] [code] [uploads]
+## Usage: backup <env> [db] [code] [uploads]
 ## Example: ddev backup staging\nddev backup prod db\nddev backup dev db code uploads
 
 set -eu -o pipefail
 cd "${DDEV_APPROOT}"
-[ "$#" -ge 1 ] || { echo "Usage: ddev backup prod|staging|dev [db] [code] [uploads]   (no part named: db and code)" >&2; exit 1; }
+[ "$#" -ge 1 ] || { echo "Usage: ddev backup <env> [db] [code] [uploads]   (no part named: db and code)" >&2; exit 1; }
 # The update can replace this file while it runs: the call and the exit share one line, so nothing
 # after it is read from the new file.
 bash .ddev/perimetre/update.sh && bash .ddev/perimetre/backup.sh "$@"; exit $?

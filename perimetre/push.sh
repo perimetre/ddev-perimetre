@@ -22,7 +22,7 @@ set -eu -o pipefail
 exec 3<&0 </dev/null
 
 die() { printf 'perimetre: %s\n' "$*" >&2; exit 1; }
-usage="usage: ddev push-to prod|staging|dev [db] [code] [uploads] [--dry-run]"
+usage="usage: ddev push-to <env> [db] [code] [uploads] [--dry-run]"
 
 env=""
 parts=()

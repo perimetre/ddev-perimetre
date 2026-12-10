@@ -100,6 +100,19 @@ teardown() {
   run ddev backup prod
   assert_failure
   assert_output --partial ".ddev/perimetre.yaml is missing"
+
+  # Environments beyond prod, staging and dev get a provider at start; one the add-on didn't write is left alone
+  printf 'environments:\n  prod: {host: 203.0.113.10, path: /p}\n  na-prod: {host: 203.0.113.11, path: /p}\n  pantheon: {host: 203.0.113.12, path: /p}\n' > .ddev/perimetre.yaml
+  run ddev restart -y
+  assert_success
+  assert_file_contains .ddev/providers/na-prod.yaml "pull.sh db na-prod"
+  assert_file_not_contains .ddev/providers/pantheon.yaml "perimetre"
+  # Taken out of the settings, its provider goes
+  printf 'environments:\n  prod: {host: 203.0.113.10, path: /p}\n' > .ddev/perimetre.yaml
+  run ddev restart -y
+  assert_success
+  assert_file_not_exist .ddev/providers/na-prod.yaml
+  assert_file_exist .ddev/providers/pantheon.yaml
 }
 
 # bats test_tags=release
