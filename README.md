@@ -96,8 +96,6 @@ media:
   keep: true
 ```
 
-`PERIMETRE_SSH_USER` in your shell also overrides the username, for every environment.
-
 ## Media
 
 Uploads aren't copied by `ddev pull`. A file that exists locally is served locally; one that doesn't is fetched by DDEV's nginx from the live site (a proxy, so the browser and headless frontends only ever see the local site).
