@@ -85,6 +85,7 @@ What a pull does:
    - Gravity Forms entries emptied
    - the site's `scrub` settings applied
    - Perimetre Core's revalidation webhooks switched off
+   - cache plugins deactivated (WP Rocket, Breeze, Object Cache Pro, Redis Object Cache, LiteSpeed Cache, W3 Total Cache and the like): nothing needs caching locally, and a stale cache hides your changes
 4. Replaces the URL of the host WordPress runs on with the local one. On a headless site the home URL is the frontend's and is left as it is.
 5. Runs the site's `.ddev/perimetre-post-pull.sh`, if there is one.
 6. Copies the plugins git doesn't track from the server. Each one the server has becomes an exact copy of it: local files it doesn't have are deleted (the pull lists them), so files a plugin update removed can't linger and break the new version. Tracked ones are never touched, nor are plugins that exist only locally, such as one someone is writing. Must-use plugins aren't copied (on WP Engine they're the host's own).
@@ -154,7 +155,7 @@ It asks two things first: whether to back up the server (`ddev backup <env>`, th
 - **code:** each plugin git doesn't track becomes an exact copy of yours on the server (files inside it that you don't have are deleted). Plugins git tracks (the deploy's), plugins that exist only on the server, must-use plugins and themes aren't touched.
 - **uploads:** copied up; nothing on the server is deleted.
 
-A database that came from a pull carries its scrub: users at `@example.test` with the password `password`, webhooks off, the site's secret options deleted. The push locks those accounts on the server (an unusable password; a password reset gets people back in), since a site that isn't live is often still public. Afterwards, set Perimetre Core's webhooks for that environment, re-enter any secret options, and purge the host's page cache if it has one.
+A database that came from a pull carries its scrub: users at `@example.test` with the password `password`, webhooks off, cache plugins off, the site's secret options deleted. The push locks those accounts on the server (an unusable password; a password reset gets people back in), since a site that isn't live is often still public. Afterwards, set Perimetre Core's webhooks for that environment, re-enter any secret options, reactivate its cache plugins, and purge the host's page cache if it has one.
 
 Unlike the pull and the backup, the push starts WordPress on the server (the URL replacement, the cache flush): it's replacing everything there anyway.
 
