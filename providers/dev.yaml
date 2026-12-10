@@ -4,7 +4,7 @@
 # Pushing is not supported.
 
 db_pull_command:
-  command: bash .ddev/perimetre/pull.sh db dev
+  command: bash .ddev/perimetre/update.sh && bash .ddev/perimetre/pull.sh db dev
   service: host
 
 db_import_command:

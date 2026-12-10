@@ -7,4 +7,6 @@
 set -eu -o pipefail
 cd "${DDEV_APPROOT}"
 env="${1:-prod}"
-bash .ddev/perimetre/pull.sh uploads "${env}"
+# The update can replace this file while it runs: the call and the exit share one line, so nothing
+# after it is read from the new file.
+bash .ddev/perimetre/update.sh && bash .ddev/perimetre/pull.sh uploads "${env}"; exit $?

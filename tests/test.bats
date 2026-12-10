@@ -86,6 +86,7 @@ teardown() {
   health_checks
   # Not in health_checks until a release ships it: the release test installs the last release
   assert_file_exist .ddev/providers/dev.yaml
+  assert_file_exist .ddev/perimetre/update.sh
 }
 
 # bats test_tags=release
