@@ -10,6 +10,7 @@ Today it provides:
 - media without copying it: uploads missing locally are fetched from the live site
 - `ddev pull-uploads prod|staging|dev`: a full copy of the uploads, when a developer wants one
 - `ddev backup prod|staging|dev`: a copy of a server's database and plugins (and uploads, when asked), kept apart, without changing anything local
+- `ddev push-to prod|staging|dev`: the local site copied to a server that isn't live yet, overwriting it
 - a local guard, so the copy can't act on the outside world
 
 ## Install on a site
@@ -137,6 +138,26 @@ Each developer chooses for themselves, under `media` in `.ddev/perimetre/local.y
 
 For the whole uploads folder: `ddev pull-uploads` (prod), `ddev pull-uploads staging` or `ddev pull-uploads dev`. Nothing local is deleted.
 
+## Pushing
+
+For a server that isn't live yet: setting it up, and the pushes before launch. Once people edit content on a server, it's the source of truth, and a push overwrites their work.
+
+```bash
+ddev push-to staging --dry-run   # what it would do, nothing written
+ddev push-to staging             # db, code and uploads
+ddev push-to dev db              # only the database
+```
+
+It asks two things first: whether to back up the server (`ddev backup <env>`, the default), then the environment's name, typed out. Anything else stops it.
+
+- **db:** the local database replaces the server's; tables that exist only on the server are kept. Then, on the server, the local host is replaced by the server's (only that host: on a headless site the home URL is the frontend's), and the cache is flushed. Your `wp-config.php` and the server's must read the same table prefix; if they don't, the push stops before changing anything.
+- **code:** each plugin git doesn't track becomes an exact copy of yours on the server (files inside it that you don't have are deleted). Plugins git tracks (the deploy's), plugins that exist only on the server, must-use plugins and themes aren't touched.
+- **uploads:** copied up; nothing on the server is deleted.
+
+A database that came from a pull carries its scrub: users at `@example.test` with the password `password`, webhooks off, the site's secret options deleted. The push locks those accounts on the server (an unusable password; a password reset gets people back in), since a site that isn't live is often still public. Afterwards, set Perimetre Core's webhooks for that environment, re-enter any secret options, and purge the host's page cache if it has one.
+
+Unlike the pull and the backup, the push starts WordPress on the server (the URL replacement, the cache flush): it's replacing everything there anyway.
+
 ## Backups
 
 ```bash
@@ -158,7 +179,7 @@ Email already goes to DDEV's Mailpit.
 ## Limits
 
 - Cloudways and WP Engine, or any host with SSH, WP-CLI and rsync. Nothing else is handled.
-- No push: `ddev push` isn't supported.
+- DDEV's own `ddev push` isn't supported: pushing is `ddev push-to`, for servers that aren't live.
 - Only the host WordPress runs on is replaced. Sites with several domains (one per language, for example) handle the others in their post-pull hook.
 
 ## Developing the add-on
