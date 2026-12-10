@@ -87,6 +87,13 @@ teardown() {
   # Not in health_checks until a release ships it: the release test installs the last release
   assert_file_exist .ddev/providers/dev.yaml
   assert_file_exist .ddev/perimetre/update.sh
+  assert_file_exist .ddev/perimetre/common.sh
+  assert_file_exist .ddev/perimetre/backup.sh
+  assert_file_exist .ddev/commands/host/backup
+  # Without the site's settings, a backup stops with a clear message too
+  run ddev backup prod
+  assert_failure
+  assert_output --partial ".ddev/perimetre.yaml is missing"
 }
 
 # bats test_tags=release

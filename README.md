@@ -6,9 +6,10 @@ Périmètre's DDEV add-on for WordPress sites. It holds the DDEV tooling that's 
 
 Today it provides:
 
-- `ddev pull prod|staging|dev`: a scrubbed copy of a site's database, plus the plugins and themes the repo doesn't track, from Cloudways or WP Engine
+- `ddev pull prod|staging|dev`: a scrubbed copy of a site's database, plus the plugins the repo doesn't track, from Cloudways or WP Engine
 - media without copying it: uploads missing locally are fetched from the live site
 - `ddev pull-uploads prod|staging|dev`: a full copy of the uploads, when a developer wants one
+- `ddev backup prod|staging|dev`: a copy of a server's database and plugins (and uploads, when asked), kept apart, without changing anything local
 - a local guard, so the copy can't act on the outside world
 
 ## Install on a site
@@ -22,7 +23,7 @@ Then add the site's settings in `.ddev/perimetre.yaml` (below) and commit `.ddev
 
 A new site can install the add-on before it has a server: the local guard works from the start, the media proxy stays off, and `ddev pull` only says there's nothing to pull from yet. Add the environments once the servers exist.
 
-A site that already runs locally: the first pull replaces your local database (a snapshot is kept, see below), makes the plugins and themes the server has match it, and may change WordPress core. Remove any uploads proxy you set up yourself in `.ddev/nginx/` first: the add-on's replaces it.
+A site that already runs locally: the first pull replaces your local database (a snapshot is kept, see below), makes the plugins the server has match it, and may change WordPress core. Remove any uploads proxy you set up yourself in `.ddev/nginx/` first: the add-on's replaces it.
 
 ## Site settings: `.ddev/perimetre.yaml`
 
@@ -75,7 +76,7 @@ The SSH steps run on your machine with your own SSH setup. What each developer n
 
 What a pull does:
 
-1. Exports the database over SSH. Saves your local database as a DDEV snapshot (`perimetre-before-pull-<env>-<date>-<time>`, unless it's empty), prints how to restore and delete it, then imports the export. Snapshots stay in `.ddev/db_snapshots` (not committed) until you delete them: list them with `ddev snapshot --list`, delete one with `ddev snapshot --cleanup --name <name> -y`.
+1. Checks that your `wp-config.php` reads the same table prefix as the server's (see below), then exports the database over SSH. Saves your local database as a DDEV snapshot (`perimetre-before-pull-<env>-<date>-<time>`, unless it's empty), prints how to restore and delete it, then imports the export. Snapshots stay in `.ddev/db_snapshots` (not committed) until you delete them: list them with `ddev snapshot --list`, delete one with `ddev snapshot --cleanup --name <name> -y`.
 2. Makes local WordPress core match the server's version: downloads it if it's missing, replaces it if it differs (`wp-content` is never touched).
 3. Scrubs it, every time:
    - users anonymized and named after their role and ID (`editor10`, `editor10@example.test`); the lowest-ID administrator becomes **`admin`** (created if the site has none). Every password is `password`; sessions and application passwords are removed
@@ -85,20 +86,24 @@ What a pull does:
    - Perimetre Core's revalidation webhooks switched off
 4. Replaces the URL of the host WordPress runs on with the local one. On a headless site the home URL is the frontend's and is left as it is.
 5. Runs the site's `.ddev/perimetre-post-pull.sh`, if there is one.
-6. Copies the plugins and themes git doesn't track from the server. Each one the server has becomes an exact copy of it: local files it doesn't have are deleted (the pull lists them), so files a plugin update removed can't linger and break the new version. Tracked ones are never touched, nor are plugins and themes that exist only locally, such as one someone is writing. Must-use plugins aren't copied (on WP Engine they're the host's own).
+6. Copies the plugins git doesn't track from the server. Each one the server has becomes an exact copy of it: local files it doesn't have are deleted (the pull lists them), so files a plugin update removed can't linger and break the new version. Tracked ones are never touched, nor are plugins that exist only locally, such as one someone is writing. Must-use plugins aren't copied (on WP Engine they're the host's own).
+
+   Themes aren't copied: we work in themes git tracks, and the others are WordPress's defaults or parent themes, which come from wordpress.org or a plugin and are updated on each environment that way. When a tracked theme is a child theme (`Template:` in its `style.css`) and its parent is missing locally, the pull installs the parent from wordpress.org at the server's version, or says it's missing if wordpress.org doesn't have it.
 7. Points missing media at the environment just pulled (see below).
 
 If anything fails after the import, the imported tables are dropped: a pulled database is never left unscrubbed.
 
 **Scrubbing on a site.** The defaults in step 3 cover WordPress itself and Gravity Forms. Each site adds what its own plugins store, in `.ddev/perimetre.yaml`: tables holding personal data (logs with IP addresses, form or search entries, subscribers) in `scrub.empty_tables`, and options holding secrets (API keys, tokens) in `scrub.delete_options`, with a comment saying which plugin each comes from. To find them, look through the pulled database's non-core tables and the plugins' settings. Anything else goes in `.ddev/perimetre-post-pull.sh`.
 
-**Nothing starts WordPress on the server.** The pull only uses WP-CLI commands that stop at `wp-config.php` (`db`, `config`, `core version`). Loading WordPress there runs the site's plugins, and an object cache plugin can flush production's cache: Object Cache Pro did on stelpro.com. Keep it that way when changing the scripts, and avoid WordPress-loading `wp` commands by hand on production with these users.
+**The table prefix must match.** The imported tables keep the server's prefix, so your `wp-config.php` must read the same one. If it doesn't, the pull stops before changing anything and says which prefix to set (`$table_prefix` in `wp-config.php`, or `DB_PREFIX` if the site's config reads it). It's fixed once.
+
+**Nothing starts WordPress on the server.** The pull and the backup only use WP-CLI commands that stop at `wp-config.php` (`db export`, `db query`, `config get`, `core version`; not `db prefix`, which starts WordPress). Loading WordPress there runs the site's plugins, and an object cache plugin can flush production's cache: Object Cache Pro did on stelpro.com. Keep it that way when changing the scripts, and avoid WordPress-loading `wp` commands by hand on production with these users.
 
 **Remote commands go on stdin.** The scripts send each command to the server's `bash -s` on stdin, never as SSH arguments: WP Engine's SSH gateway parses arguments one extra time, which strips quotes and backslashes. Keep it that way, one line per command.
 
 ## Updates
 
-The add-on updates itself. Before each `ddev pull` and `ddev pull-uploads`, it checks for a newer release (or the site's `addon_version`, if set). When there is one, it installs it, prints that release's notes, and stops: run `ddev restart`, then the pull again, and the new version runs from there. The update changes the add-on's files in `.ddev/`; committing them, on their own, is up to you. If the check can't reach GitHub, the pull goes on with the installed version. An add-on installed from a folder or a branch (`ddev add-on get /path/to/ddev-perimetre`) is never updated.
+The add-on updates itself. Before each `ddev pull`, `ddev pull-uploads` and `ddev backup`, it checks for a newer release (or the site's `addon_version`, if set). When there is one, it installs it, prints that release's notes, and stops: run `ddev restart`, then the command again, and the new version runs from there. The update changes the add-on's files in `.ddev/`; committing them, on their own, is up to you. If the check can't reach GitHub, the pull goes on with the installed version. An add-on installed from a folder or a branch (`ddev add-on get /path/to/ddev-perimetre`) is never updated.
 
 Sites on v0.3.0 or earlier don't have the self-update yet: update them once with `ddev add-on update`.
 
@@ -131,6 +136,18 @@ Each developer chooses for themselves, under `media` in `.ddev/perimetre/local.y
 **An environment behind a password.** WP Engine can protect an environment (often dev or staging) with a username and password, and the proxy then gets `401` for every file. Put that environment's credentials in your own `local.yaml` as `environments.<env>.media_auth: user:password`; they come from the User Portal. The proxy sends them when media comes from that environment after a pull (not to a `media.source` you set yourself). They stay in `local.yaml`, which git ignores, and in the container's generated nginx rules; never put them in the site's `.ddev/perimetre.yaml`.
 
 For the whole uploads folder: `ddev pull-uploads` (prod), `ddev pull-uploads staging` or `ddev pull-uploads dev`. Nothing local is deleted.
+
+## Backups
+
+```bash
+ddev backup staging              # the database and the plugins git doesn't track
+ddev backup prod db              # only the database
+ddev backup dev db code uploads  # everything, uploads included
+```
+
+Downloads what a server has into its own folder, `.ddev/perimetre/backups/<env>-<date>-<time>/`, ignored by git. Nothing local changes: no import, no snapshot. Uploads are only included when named, because of their size. On the server it's read-only, with the same commands as the pull.
+
+The folder holds `db.sql.gz`, the files under their `wp-content/` paths, and `backup.env` (the environment, its URL, WordPress version and table prefix). Delete a backup by deleting its folder.
 
 ## The local guard
 

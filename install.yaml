@@ -3,9 +3,11 @@ name: perimetre
 
 # Files the add-on owns. Each carries #ddev-generated, so `ddev add-on update` replaces it.
 # Never listed here: the site's own files (.ddev/perimetre.yaml, .ddev/perimetre-post-pull.sh) and each
-# developer's (.ddev/perimetre/local.yaml, .ddev/perimetre/state/, both ignored by git).
+# developer's (.ddev/perimetre/local.yaml, .ddev/perimetre/state/, .ddev/perimetre/backups/, all ignored by git).
 project_files:
+  - perimetre/common.sh
   - perimetre/pull.sh
+  - perimetre/backup.sh
   - perimetre/update.sh
   - perimetre/import.sh
   - perimetre/media.sh
@@ -15,6 +17,7 @@ project_files:
   - providers/staging.yaml
   - providers/dev.yaml
   - commands/host/pull-uploads
+  - commands/host/backup
   - nginx/perimetre-media.conf
   - php/perimetre.ini
   - config.perimetre.yaml

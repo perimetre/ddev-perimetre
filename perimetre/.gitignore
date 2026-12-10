@@ -1,4 +1,5 @@
 #ddev-generated
-# This machine only: the last pulled source and the developer's own settings.
+# This machine only: the last pulled source, the developer's own settings, and server backups.
 state/
 local.yaml
+backups/

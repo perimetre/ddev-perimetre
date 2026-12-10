@@ -1,5 +1,5 @@
 #ddev-generated
-# Perimetre: `ddev pull prod` copies the prod database (scrubbed) and the plugins and themes git
+# Perimetre: `ddev pull prod` copies the prod database (scrubbed) and the plugins git
 # doesn't track. Settings are in .ddev/perimetre.yaml. Media isn't copied; it's served from media_url.
 # Pushing is not supported.
 
