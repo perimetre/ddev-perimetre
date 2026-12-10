@@ -6,11 +6,11 @@ Périmètre's DDEV add-on for WordPress sites. It holds the DDEV tooling that's 
 
 Today it provides:
 
-- `ddev pull prod|staging|dev`: a scrubbed copy of a site's database, plus the plugins the repo doesn't track, from Cloudways or WP Engine
+- `ddev pull <env>`: a scrubbed copy of a site's database, plus the plugins the repo doesn't track, from Cloudways or WP Engine
 - media without copying it: uploads missing locally are fetched from the live site
-- `ddev pull-uploads prod|staging|dev`: a full copy of the uploads, when a developer wants one
-- `ddev backup prod|staging|dev`: a copy of a server's database and plugins (and uploads, when asked), kept apart, without changing anything local
-- `ddev push-to prod|staging|dev`: the local site copied to a server that isn't live yet, overwriting it
+- `ddev pull-uploads <env>`: a full copy of the uploads, when a developer wants one
+- `ddev backup <env>`: a copy of a server's database and plugins (and uploads, when asked), kept apart, without changing anything local
+- `ddev push-to <env>`: the local site copied to a server that isn't live yet, overwriting it
 - a local guard, so the copy can't act on the outside world
 
 ## Install on a site
@@ -28,7 +28,9 @@ A site that already runs locally: the first pull replaces your local database (a
 
 ## Site settings: `.ddev/perimetre.yaml`
 
-Committed, the same for every developer. Nothing about a developer goes here. Environments are `prod`, `staging` and `dev`; a site lists the ones it has, each on Cloudways or WP Engine.
+Committed, the same for every developer. Nothing about a developer goes here. A site lists the environments it has, each on Cloudways or WP Engine, usually `prod`, `staging` and `dev`.
+
+**Other names.** A site with more servers than that, such as one codebase run as several regional sites, can use other environment names: `na-prod`, `eu-staging`, and so on (a-z, 0-9, `-` and `_`). The add-on ships providers for `prod`, `staging` and `dev` only, so `ddev start` writes `.ddev/providers/<env>.yaml` for each other environment in this file, and removes the ones it wrote for environments taken out. After adding an environment, run `ddev restart` before `ddev pull <env>`, and commit the new provider file, so others can pull it before their next restart. A provider file the add-on didn't write is never changed. On Cloudways, the built SSH username includes the full name: `jdoe-acme-na-prod` for `project: acme`.
 
 | Key | What it is |
 |---|---|
@@ -67,7 +69,7 @@ An optional `.ddev/perimetre-post-pull.sh`, also the site's own, runs in the web
 ## Pulling
 
 ```bash
-ddev pull prod      # or: ddev pull staging, ddev pull dev
+ddev pull prod      # or: ddev pull staging, ddev pull dev, ddev pull na-prod...
 ```
 
 The SSH steps run on your machine with your own SSH setup. What each developer needs depends on the host:
