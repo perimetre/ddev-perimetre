@@ -6,6 +6,7 @@ name: perimetre
 # developer's (.ddev/perimetre/local.yaml, .ddev/perimetre/state/, both ignored by git).
 project_files:
   - perimetre/pull.sh
+  - perimetre/update.sh
   - perimetre/import.sh
   - perimetre/media.sh
   - perimetre/guard.php

@@ -18,7 +18,7 @@ ddev add-on get perimetre/ddev-perimetre
 ddev restart
 ```
 
-Then add the site's settings in `.ddev/perimetre.yaml` (below) and commit `.ddev/` (the add-on's files and the settings; DDEV's own `.ddev/.gitignore` and the add-on's keep out what's generated or per machine). Update later with `ddev add-on update` and commit the result. New sites get all of this from the `wp-project-setup` skill.
+Then add the site's settings in `.ddev/perimetre.yaml` (below) and commit `.ddev/` (the add-on's files and the settings; DDEV's own `.ddev/.gitignore` and the add-on's keep out what's generated or per machine). New sites get all of this from the `wp-project-setup` skill.
 
 A new site can install the add-on before it has a server: the local guard works from the start, the media proxy stays off, and `ddev pull` only says there's nothing to pull from yet. Add the environments once the servers exist.
 
@@ -38,6 +38,7 @@ Committed, the same for every developer. Nothing about a developer goes here. En
 | `scrub.delete_options` | Options holding secrets (API keys, tokens), deleted after import |
 | `scrub.empty_tables` | Tables with personal data (plugin tables, with prefix), emptied after import |
 | `allowed_hosts` | Hosts WordPress may still call locally, on top of `*.wordpress.org` |
+| `addon_version` | Optional: keep the site on this release of the add-on (`v0.4.0`) instead of updating to the latest. For when a release misbehaves on this site |
 
 ```yaml
 project: flexdeco
@@ -95,6 +96,12 @@ If anything fails after the import, the imported tables are dropped: a pulled da
 
 **Remote commands go on stdin.** The scripts send each command to the server's `bash -s` on stdin, never as SSH arguments: WP Engine's SSH gateway parses arguments one extra time, which strips quotes and backslashes. Keep it that way, one line per command.
 
+## Updates
+
+The add-on updates itself. Before each `ddev pull` and `ddev pull-uploads`, it checks for a newer release (or the site's `addon_version`, if set). When there is one, it installs it, prints that release's notes, and stops: run `ddev restart`, then the pull again, and the new version runs from there. The update changes the add-on's files in `.ddev/`; committing them, on their own, is up to you. If the check can't reach GitHub, the pull goes on with the installed version. An add-on installed from a folder or a branch (`ddev add-on get /path/to/ddev-perimetre`) is never updated.
+
+Sites on v0.3.0 or earlier don't have the self-update yet: update them once with `ddev add-on update`.
+
 ## Your own settings: `.ddev/perimetre/local.yaml`
 
 Optional, per developer, ignored by git. It's merged over the site's `.ddev/perimetre.yaml`, so it can change any environment for you alone (another server, path or username) and holds your media choices:
@@ -139,4 +146,4 @@ Email already goes to DDEV's Mailpit.
 
 ## Developing the add-on
 
-Test a change on a site with `ddev add-on get /path/to/ddev-perimetre`. Tests: `bats tests/test.bats` (needs bats-core, bats-assert, bats-file, bats-support). Release by creating a GitHub release; sites update with `ddev add-on update`.
+Test a change on a site with `ddev add-on get /path/to/ddev-perimetre`. Tests: `bats tests/test.bats` (needs bats-core, bats-assert, bats-file, bats-support). Release by creating a GitHub release (tag `vX.Y.Z`): sites pick it up on their next pull, which shows the release notes, so write them for the developers reading them there.
