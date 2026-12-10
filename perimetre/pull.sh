@@ -46,14 +46,12 @@ wp_content="${docroot:+${docroot}/}wp-content"
 [ -n "${host}" ] && [ -n "${path}" ] || die "no '${env}' environment (host and path) in ${config}."
 
 # SSH username: <user part of the developer's git email>-<project>-<env>.
-# Overridden by PERIMETRE_SSH_USER in the shell, or by the environment's user in local.yaml.
-if [ -n "${PERIMETRE_SSH_USER:-}" ]; then
-  user="${PERIMETRE_SSH_USER}"
-elif [ -n "${env_user}" ]; then
+# Overridden by the environment's user in the developer's local.yaml.
+if [ -n "${env_user}" ]; then
   user="${env_user}"
 else
   email="$(git config user.email || true)"
-  [ -n "${email}" ] || die "no git email configured (git config user.email); or set PERIMETRE_SSH_USER."
+  [ -n "${email}" ] || die "no git email configured (git config user.email); or set the environment's user in .ddev/perimetre/local.yaml."
   user="$(printf '%s' "${email%%@*}" | tr '[:upper:]' '[:lower:]')-${project}-${env}"
 fi
 target="${user}@${host}"
