@@ -24,7 +24,7 @@ post_install_actions:
   - |
     #ddev-description:Check for the site's settings file
     if [ ! -f "${DDEV_APPROOT}/.ddev/perimetre.yaml" ]; then
-      echo "Next: add .ddev/perimetre.yaml (see the README), then 'ddev restart'."
+      echo "Run 'ddev restart' to load the local guard. Once the site has a server to pull from, add .ddev/perimetre.yaml (see the README)."
     else
       echo "Run 'ddev restart' to load the local guard and the media proxy."
     fi

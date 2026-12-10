@@ -20,6 +20,10 @@ ddev restart
 
 Then add the site's settings in `.ddev/perimetre.yaml` (below) and commit `.ddev/` (the add-on's files and the settings; DDEV's own `.ddev/.gitignore` and the add-on's keep out what's generated or per machine). Update later with `ddev add-on update` and commit the result. New sites get all of this from the `wp-project-setup` skill.
 
+A new site can install the add-on before it has a server: the local guard works from the start, the media proxy stays off, and `ddev pull` only says there's nothing to pull from yet. Add the environments once the servers exist.
+
+A site that already runs locally: the first pull replaces your local database (a snapshot is kept, see below), makes the plugins and themes the server has match it, and may change WordPress core. Remove any uploads proxy you set up yourself in `.ddev/nginx/` first: the add-on's replaces it.
+
 ## Site settings: `.ddev/perimetre.yaml`
 
 Committed, the same for every developer. Nothing about a developer goes here. Environments are `prod`, `staging` and `dev`; a site lists the ones it has, each on Cloudways or WP Engine.
@@ -70,7 +74,7 @@ The SSH steps run on your machine with your own SSH setup. What each developer n
 
 What a pull does:
 
-1. Exports the database over SSH and imports it locally.
+1. Exports the database over SSH. Saves your local database as a DDEV snapshot (`perimetre-before-pull-<env>-<date>-<time>`, unless it's empty), prints how to restore and delete it, then imports the export. Snapshots stay in `.ddev/db_snapshots` (not committed) until you delete them: list them with `ddev snapshot --list`, delete one with `ddev snapshot --cleanup --name <name> -y`.
 2. Makes local WordPress core match the server's version: downloads it if it's missing, replaces it if it differs (`wp-content` is never touched).
 3. Scrubs it, every time:
    - users anonymized and named after their role and ID (`editor10`, `editor10@example.test`); the lowest-ID administrator becomes **`admin`** (created if the site has none). Every password is `password`; sessions and application passwords are removed

@@ -23,7 +23,7 @@ state=".ddev/perimetre/state"   # this machine only, ignored by git
 
 die() { printf 'perimetre: %s\n' "$*" >&2; exit 1; }
 
-[ -f "${config}" ] || die "${config} is missing. The wp-project-setup skill writes it; see the add-on README."
+[ -f "${config}" ] || die "${config} is missing. A site adds it, with its environments, once it has a server to pull from; see the add-on README."
 ddev mutagen sync >/dev/null 2>&1 || true   # with Mutagen, the container must see the latest settings files
 
 # Settings: the site's .ddev/perimetre.yaml, with the developer's own .ddev/perimetre/local.yaml (ignored
@@ -42,7 +42,7 @@ env_user="$(cfg ".environments.${env}.user")"
 docroot="$(ddev exec --raw -- yq -r '.docroot // ""' /var/www/html/.ddev/config.yaml 2>/dev/null)"
 wp_content="${docroot:+${docroot}/}wp-content"
 
-[ -n "${host}" ] && [ -n "${path}" ] || die "no '${env}' environment (host and path) in ${config}."
+[ -n "${host}" ] && [ -n "${path}" ] || die "no '${env}' environment (host and path) in ${config}. A site lists each environment once its server exists."
 
 # SSH username: the environment's user, if set. That's in the site's file when everyone shares it
 # (WP Engine: the environment name), or in a developer's local.yaml when it's theirs.
@@ -73,6 +73,17 @@ case "${step}" in
     remote "cd ${qpath} && set -o pipefail && wp db export - --single-transaction --quick --lock-tables=false | gzip -c" \
       > "${downloads}/db.sql.gz" || die "the export failed: ${hint}"
     gzip -t "${downloads}/db.sql.gz" || die "the database export is incomplete."
+    # The import replaces the whole local database. Keep a snapshot of it first, unless it's empty.
+    local_tables="$(ddev exec --raw -- mysql -N -e 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()' 2>/dev/null || echo unknown)"
+    if [ "${local_tables}" != "0" ]; then
+      snapshot="perimetre-before-pull-${env}-$(date +%Y%m%d-%H%M%S)"
+      echo "Saving your local database as snapshot ${snapshot}..."
+      ddev snapshot --name "${snapshot}" >/dev/null || die "couldn't snapshot the local database, so nothing was imported."
+      count="$(ddev snapshot --list 2>/dev/null | grep -c 'perimetre-before-pull-' || true)"
+      echo "  Restore it:   ddev snapshot restore ${snapshot}"
+      echo "  Delete it:    ddev snapshot --cleanup --name ${snapshot} -y"
+      echo "  ${count} snapshot(s) from pulls so far, in .ddev/db_snapshots (not committed). List them: ddev snapshot --list"
+    fi
     # What the import needs: the URL to replace, and the WordPress version, for when core is missing.
     # The site URL is read from the database; WP_SITEURL in wp-config.php wins if it's set.
     # One connection for both (WP Engine allows 5 per user): the URL on the first line, the version on the second.
