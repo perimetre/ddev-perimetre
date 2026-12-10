@@ -110,6 +110,18 @@ if wp option get options_perimetre_webhook_enabled >/dev/null 2>&1; then
   wp option update options_perimetre_webhook_enabled 0 --quiet
 fi
 
+# Cache plugins off: there's nothing to speed up locally, and a stale page or object cache hides the
+# change you're making. Only the active_plugins option changes: the plugins aren't copied yet at this
+# point, and with --skip-plugins their deactivation code doesn't run.
+deactivated="$(CACHE_PLUGINS='breeze cache-enabler comet-cache hummingbird-performance litespeed-cache object-cache-pro redis-cache sg-cachepress w3-total-cache wp-fastest-cache wp-optimize wp-rocket wp-super-cache' \
+  wp eval '
+    $cache  = explode(" ", getenv("CACHE_PLUGINS"));
+    $active = (array) get_option("active_plugins", array());
+    $keep   = array_values(array_filter($active, function ($p) use ($cache) { return ! in_array(dirname($p), $cache, true); }));
+    if ($keep !== $active) { update_option("active_plugins", $keep); echo implode(", ", array_map("dirname", array_diff($active, $keep))); }
+  ')"
+[ -n "${deactivated}" ] && echo "Cache plugins deactivated: ${deactivated}"
+
 # Point the site at DDEV. Only the host WordPress runs on is replaced: on a headless site the
 # home URL is the frontend's and stays as it is.
 src_host="$(printf '%s' "${SOURCE_SITEURL}" | sed -E 's#^[a-z]+://##; s#/.*$##')"
