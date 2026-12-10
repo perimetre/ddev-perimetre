@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #ddev-generated
-# Perimetre add-on self-update, host side. Runs before `ddev pull` and `ddev pull-uploads`, from the
+# Perimetre add-on self-update, host side. Runs before `ddev pull`, `ddev pull-uploads` and `ddev backup`, from the
 # project root. If a newer release is out (or the site pins another version with addon_version in
 # .ddev/perimetre.yaml), it installs that version, prints its release notes and stops, so the new
 # version only runs on the next pull, once the developer has seen what changed. Committing the
@@ -68,7 +68,7 @@ main() {
   echo "All releases: https://github.com/${repo}/releases"
   echo
   echo "The update changed files in .ddev/. You can commit them on their own, or not."
-  echo "To keep going: 'ddev restart', then run the pull again."
+  echo "To keep going: 'ddev restart', then run the command again."
   return 1
 }
 

@@ -28,6 +28,25 @@ drop_all_tables() {
 # shellcheck disable=SC1091
 . "${downloads}/source.env"
 
+# WordPress core isn't in our repos. Match the server's version: download it if it's missing here,
+# replace it if it differs. wp-content is never touched. Done before the import: the prefix check
+# below needs core, and core doesn't need the database.
+local_wp_version="$(wp core version 2>/dev/null || true)"
+if [ "${local_wp_version}" != "${SOURCE_WP_VERSION}" ]; then
+  echo "WordPress core: ${local_wp_version:-missing} locally, ${SOURCE_WP_VERSION} on ${SOURCE_ENV}. Downloading ${SOURCE_WP_VERSION}..."
+  wp core download --version="${SOURCE_WP_VERSION}" --skip-content --force --quiet
+fi
+[ -f "${wp_root}/wp-config.php" ] || die "no wp-config.php in ${wp_root}."
+
+# The tables keep the server's prefix. If the local wp-config.php reads another one, WordPress here
+# would never see them: stop before the local database is replaced. Fixed once, in wp-config.php.
+local_prefix="$(wp db prefix 2>/dev/null || true)"
+[ -n "${local_prefix}" ] || die "couldn't read the table prefix from the local wp-config.php. Nothing was imported."
+if [ -n "${SOURCE_TABLE_PREFIX:-}" ] && [ "${local_prefix}" != "${SOURCE_TABLE_PREFIX}" ]; then
+  rm -f "${downloads}/db.sql.gz"
+  die "${SOURCE_ENV} uses the table prefix '${SOURCE_TABLE_PREFIX}', your wp-config.php reads '${local_prefix}'. Set the local prefix to '${SOURCE_TABLE_PREFIX}' (\$table_prefix in wp-config.php, or DB_PREFIX if the site's config reads it) and pull again. Your local database wasn't touched."
+fi
+
 echo "Importing the ${SOURCE_ENV} database..."
 drop_all_tables
 completed=""
@@ -41,17 +60,8 @@ on_exit() {
 trap on_exit EXIT
 gzip -dc "${downloads}/db.sql.gz" | mysql
 
-# WordPress core isn't in our repos. Match the server's version: download it if it's missing here,
-# replace it if it differs. wp-content is never touched.
-local_wp_version="$(wp core version 2>/dev/null || true)"
-if [ "${local_wp_version}" != "${SOURCE_WP_VERSION}" ]; then
-  echo "WordPress core: ${local_wp_version:-missing} locally, ${SOURCE_WP_VERSION} on ${SOURCE_ENV}. Downloading ${SOURCE_WP_VERSION}..."
-  wp core download --version="${SOURCE_WP_VERSION}" --skip-content --force --quiet
-fi
-[ -f "${wp_root}/wp-config.php" ] || die "no wp-config.php in ${wp_root}."
-
 echo "Scrubbing personal data and secrets..."
-p="$(wp db prefix)"
+p="${local_prefix}"
 mysql <<SQL
 -- Users are renamed after their role and ID (editor10, author14; "user" when they have none), and
 -- the lowest-ID administrator becomes "admin", so it's clear who to log in as.
