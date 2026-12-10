@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+#ddev-generated
+## Description: Copy the local site (database, plugins, uploads) to a server that isn't live, overwriting it; asks first (Perimetre)
+## Usage: push-to prod|staging|dev [db] [code] [uploads] [--dry-run]
+## Example: ddev push-to staging --dry-run\nddev push-to staging\nddev push-to dev db
+
+set -eu -o pipefail
+cd "${DDEV_APPROOT}"
+[ "$#" -ge 1 ] || { echo "Usage: ddev push-to prod|staging|dev [db] [code] [uploads] [--dry-run]" >&2; exit 1; }
+# The update can replace this file while it runs: the call and the exit share one line, so nothing
+# after it is read from the new file.
+bash .ddev/perimetre/update.sh && bash .ddev/perimetre/push.sh "$@"; exit $?

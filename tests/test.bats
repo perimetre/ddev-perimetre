@@ -90,6 +90,12 @@ teardown() {
   assert_file_exist .ddev/perimetre/common.sh
   assert_file_exist .ddev/perimetre/backup.sh
   assert_file_exist .ddev/commands/host/backup
+  assert_file_exist .ddev/perimetre/push.sh
+  assert_file_exist .ddev/commands/host/push-to
+  # Without the site's settings, a push stops before doing anything
+  run ddev push-to staging --dry-run
+  assert_failure
+  assert_output --partial ".ddev/perimetre.yaml is missing"
   # Without the site's settings, a backup stops with a clear message too
   run ddev backup prod
   assert_failure

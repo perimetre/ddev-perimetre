@@ -8,6 +8,7 @@ project_files:
   - perimetre/common.sh
   - perimetre/pull.sh
   - perimetre/backup.sh
+  - perimetre/push.sh
   - perimetre/update.sh
   - perimetre/import.sh
   - perimetre/media.sh
@@ -18,6 +19,7 @@ project_files:
   - providers/dev.yaml
   - commands/host/pull-uploads
   - commands/host/backup
+  - commands/host/push-to
   - nginx/perimetre-media.conf
   - php/perimetre.ini
   - config.perimetre.yaml
