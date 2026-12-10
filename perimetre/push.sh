@@ -17,6 +17,10 @@
 
 set -eu -o pipefail
 
+# The answers to the questions come from the real stdin, kept on fd 3. Every other command gets an empty
+# one: ddev exec and ssh would otherwise swallow what's waiting there (piped answers, keys typed ahead).
+exec 3<&0 </dev/null
+
 die() { printf 'perimetre: %s\n' "$*" >&2; exit 1; }
 usage="usage: ddev push-to prod|staging|dev [db] [code] [uploads] [--dry-run]"
 
@@ -61,7 +65,7 @@ if [ -n "${dry_run}" ]; then
   exit 0
 fi
 
-ask() { local answer=""; printf '%s' "$1" >&2; IFS= read -r answer || true; printf '%s' "${answer}"; }
+ask() { local answer=""; printf '%s' "$1" >&2; IFS= read -r answer <&3 || true; printf '%s' "${answer}"; }
 backup=""
 case "$(ask "Back up ${env}'s database and plugins first (ddev backup ${env})? [Y/n] ")" in n|N|no) ;; *) backup=1 ;; esac
 [ "$(ask "Content on ${env} will be OVERWRITTEN and LOST. Type ${env} to confirm: ")" = "${env}" ] \
@@ -89,7 +93,8 @@ if want db; then
   echo "Replacing //${local_host} with //${server_host} on ${env}, locking scrubbed accounts, flushing the cache..."
   locked="$(remote "cd ${qpath} && wp search-replace $(printf '%q' "//${local_host}") $(printf '%q' "//${server_host}") --all-tables --skip-columns=guid --skip-plugins --skip-themes --quiet && wp db query \"UPDATE ${table_prefix}users SET user_pass = CONCAT('!locked:', SHA2(CONCAT(RAND(), ID), 256)), user_activation_key = '' WHERE user_email LIKE '%@example.test'; SELECT ROW_COUNT();\" --skip-column-names && wp cache flush --quiet")" \
     || die "the database is on ${env}, but replacing the URL, locking accounts or flushing the cache failed: ${hint}"
-  locked="$(printf '%s\n' "${locked}" | sed '/^[[:space:]]*$/d' | tail -n 1)"
+  # WP-CLI prints the count, then a "Success:" line.
+  locked="$(printf '%s\n' "${locked}" | grep -E '^[[:space:]]*[0-9]+[[:space:]]*$' | tail -n 1 | tr -d '[:space:]' || true)"
 fi
 
 if want code; then
