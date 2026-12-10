@@ -12,6 +12,7 @@ project_files:
   - perimetre/.gitignore
   - providers/prod.yaml
   - providers/staging.yaml
+  - providers/dev.yaml
   - commands/host/pull-uploads
   - nginx/perimetre-media.conf
   - php/perimetre.ini

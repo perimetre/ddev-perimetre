@@ -12,22 +12,36 @@
 #   1. media.source in the developer's .ddev/perimetre/local.yaml, if set ("off" turns the proxy off)
 #   2. otherwise, the environment last pulled (state/media-source, written by the pull)
 # media.keep: true in local.yaml also saves each fetched file into wp-content/uploads.
+# In case 2, if that environment has media_auth (user:password) in local.yaml, the proxy sends it as
+# HTTP basic auth, for an environment behind a password (WP Engine's password protection). The rules
+# stay in the container's /tmp, so the credentials are never synced to the project or committed.
 
 # shellcheck disable=SC2016 # the $ variables are nginx's, written literally
 perimetre_media() {
   local dir=/var/www/html/.ddev/perimetre
   local state="${dir}/state" local_cfg="${dir}/local.yaml" run=/tmp/perimetre
-  local source="" keep="false"
+  local source="" keep="false" env="" auth=""
 
   mkdir -p "${run}/nginx-tmp" || return 0
 
   [ -f "${state}/media-source" ] && source="$(head -n 1 "${state}/media-source")"
+  [ -f "${state}/media-env" ] && env="$(head -n 1 "${state}/media-env")"
   if [ -f "${local_cfg}" ]; then
     local s k
     s="$(yq -r '.media.source // ""' "${local_cfg}" 2>/dev/null)"
     k="$(yq -r '.media.keep // false' "${local_cfg}" 2>/dev/null)"
-    [ -n "${s}" ] && source="${s}"
+    if [ -n "${s}" ]; then
+      source="${s}"
+      env=""   # an override isn't an environment: no credentials are sent to it
+    fi
     [ "${k}" = "true" ] && keep="true"
+    if [ -n "${env}" ]; then
+      auth="$(yq -r ".environments.\"${env}\".media_auth // \"\"" "${local_cfg}" 2>/dev/null)"
+      if [ -n "${auth}" ] && [ "${auth#*:}" = "${auth}" ]; then
+        echo "perimetre: environments.${env}.media_auth in local.yaml must be user:password; not sent." >&2
+        auth=""
+      fi
+    fi
   fi
 
   local out="${run}/nginx-media.conf"
@@ -45,17 +59,30 @@ perimetre_media() {
       printf '    proxy_ssl_server_name on;\n'
       printf '    proxy_temp_path %s/nginx-tmp;\n' "${run}"
       printf '    proxy_pass $perimetre_media_source$request_uri;\n'
+      if [ -n "${auth}" ]; then
+        printf '    proxy_set_header Authorization "Basic %s";\n' "$(printf '%s' "${auth}" | base64 | tr -d '\n')"
+      fi
       if [ "${keep}" = "true" ]; then
         printf '    proxy_store on;\n    proxy_store_access user:rw group:rw all:r;\n'
       fi
       printf '}\n'
     } > "${out}"
+    # A site with its own rules for /wp-content/uploads/ (a hand-made proxy in .ddev/nginx/, say) makes
+    # nginx refuse the whole config, and then not start at all. Check, and turn the proxy off if so.
+    local err
+    if command -v nginx >/dev/null 2>&1 && ! err="$(nginx -t -q 2>&1)"; then
+      printf '# Perimetre media proxy: off, because nginx rejected its rules:\n%s\n' "$(printf '%s\n' "${err}" | sed 's/^/# /')" > "${out}"
+      echo "perimetre: media proxy turned off, nginx rejected its rules:" >&2
+      printf '%s\n' "${err}" | sed 's/^/  /' >&2
+      echo "  If another file in .ddev/nginx/ already handles /wp-content/uploads/, remove it: the add-on's proxy replaces it." >&2
+      source="" keep="false" auth=""
+    fi
   fi
 
   if [ "${1:-}" = "--reload" ]; then
     # Not with sudo: nginx runs as the developer's user here, and a root nginx re-owns its folders.
     nginx -s reload >/dev/null 2>&1 || echo "perimetre: nginx didn't reload; run 'ddev restart'." >&2
-    echo "Media: missing uploads come from ${source:-nowhere (off)}$([ "${keep}" = true ] && echo ', saved locally')."
+    echo "Media: missing uploads come from ${source:-nowhere (off)}$([ -n "${auth}" ] && echo " (with ${env}'s media_auth)")$([ "${keep}" = true ] && echo ', saved locally')."
   fi
 }
 

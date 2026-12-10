@@ -84,6 +84,8 @@ teardown() {
   run ddev restart -y
   assert_success
   health_checks
+  # Not in health_checks until a release ships it: the release test installs the last release
+  assert_file_exist .ddev/providers/dev.yaml
 }
 
 # bats test_tags=release
