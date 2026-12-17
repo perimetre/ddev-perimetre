@@ -29,8 +29,8 @@ drop_all_tables() {
 . "${downloads}/source.env"
 
 # WordPress core isn't in our repos. Match the server's version: download it if it's missing here,
-# replace it if it differs. wp-content is never touched. Done before the import: the prefix check
-# below needs core, and core doesn't need the database.
+# replace it if it differs. wp-content is never touched. Done before the import; core doesn't need
+# the database.
 local_wp_version="$(wp core version 2>/dev/null || true)"
 if [ "${local_wp_version}" != "${SOURCE_WP_VERSION}" ]; then
   echo "WordPress core: ${local_wp_version:-missing} locally, ${SOURCE_WP_VERSION} on ${SOURCE_ENV}. Downloading ${SOURCE_WP_VERSION}..."
@@ -40,7 +40,10 @@ fi
 
 # The tables keep the server's prefix. If the local wp-config.php reads another one, WordPress here
 # would never see them: stop before the local database is replaced. Fixed once, in wp-config.php.
-local_prefix="$(wp db prefix 2>/dev/null || true)"
+# `wp config get` reads wp-config.php (and what it includes, wp-config-ddev.php) without starting
+# WordPress. `wp db prefix` starts it, and fails on an empty local database ("not installed"): a
+# fresh clone or a renamed project could never pull.
+local_prefix="$(wp config get table_prefix 2>/dev/null || true)"
 [ -n "${local_prefix}" ] || die "couldn't read the table prefix from the local wp-config.php. Nothing was imported."
 if [ -n "${SOURCE_TABLE_PREFIX:-}" ] && [ "${local_prefix}" != "${SOURCE_TABLE_PREFIX}" ]; then
   rm -f "${downloads}/db.sql.gz"

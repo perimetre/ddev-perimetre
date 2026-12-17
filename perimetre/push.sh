@@ -51,7 +51,7 @@ server_host="$(host_of "${siteurl}")"
 
 if want db; then
   # The pushed tables keep the local prefix: the server's wp-config.php must read the same one.
-  local_prefix="$(ddev exec --raw -- wp db prefix --skip-plugins --skip-themes 2>/dev/null || true)"
+  local_prefix="$(ddev exec --raw -- wp config get table_prefix 2>/dev/null || true)"
   [ -n "${local_prefix}" ] || die "couldn't read the local table prefix."
   [ "${local_prefix}" = "${table_prefix}" ] || die "${env} uses the table prefix '${table_prefix}', your wp-config.php reads '${local_prefix}'. WordPress on ${env} wouldn't see the pushed tables. Make them the same (\$table_prefix in wp-config.php, here or on ${env}) and push again. Nothing was changed."
 fi
