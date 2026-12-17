@@ -25,9 +25,10 @@ case "${step}" in
     # What the import needs: the URL to replace, the WordPress version (for when core is missing) and
     # the table prefix (checked against the local one before anything local is replaced).
     read_site_info
-    # Checked here, before the export and the snapshot, when local WordPress can say its prefix; without
-    # core yet (a fresh clone), the import checks it once core is downloaded.
-    local_prefix="$(ddev exec --raw -- wp db prefix --skip-plugins --skip-themes 2>/dev/null || true)"
+    # Checked here, before the export and the snapshot, when the local wp-config.php can be read; without
+    # it yet, the import checks it once core is downloaded. `wp config get`, not `wp db prefix`: the
+    # latter starts WordPress and fails on an empty local database.
+    local_prefix="$(ddev exec --raw -- wp config get table_prefix 2>/dev/null || true)"
     if [ -n "${local_prefix}" ] && [ "${local_prefix}" != "${table_prefix}" ]; then
       die "${env} uses the table prefix '${table_prefix}', your wp-config.php reads '${local_prefix}'. Set the local prefix to '${table_prefix}' (\$table_prefix in wp-config.php, or DB_PREFIX if the site's config reads it) and pull again. Nothing was changed."
     fi
